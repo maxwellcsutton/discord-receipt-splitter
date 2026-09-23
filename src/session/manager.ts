@@ -269,6 +269,13 @@ export function getOpenSessionsForUser(
   return store.getOpenSessionsForUser(guildId, userId);
 }
 
+export function getUnpaidSessionsBetweenUsers(
+  userA: string,
+  userB: string
+): store.UnpaidBalanceEntry[] {
+  return store.getUnpaidSessionsBetweenUsers(userA, userB);
+}
+
 export function checkAllClaimedAndPaid(session: ReceiptSession): {
   allClaimed: boolean;
   allPaid: boolean;

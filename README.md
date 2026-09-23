@@ -222,7 +222,7 @@ Aliases are shown after the `/`. In a thread, the bot reads every reply; in a ch
 | `paid` / `p` | Mark yourself as paid |
 | `unpaid` / `up` | Mark yourself as unpaid |
 | `status` / `st` | Show current claim status |
-| `sum` / `sm` | Show your unpaid totals across all receipts |
+| `sum` / `sm` | Show your unpaid totals across all receipts, with a **Pay with Venmo** button per person you owe (if they've set a handle) |
 | `sum paid` / `sp` | Mark all your unpaid items as paid |
 | `help` / `h` | Show the thread command list |
 
@@ -254,7 +254,7 @@ The primary user is whoever posted the receipt. These manage the receipt itself.
 | Command | Description |
 |---------|-------------|
 | `@bot <image> @user1 @user2 [restaurant]` | Start a new receipt split |
-| `@bot sum` / `@bot sum paid` | Show/settle your unpaid totals across all receipts |
+| `@bot sum` / `@bot sum paid` | Show/settle your unpaid totals across all receipts, with a **Pay with Venmo** button per person you owe (if they've set a handle) |
 | `@bot recent [n]` (or bare `@bot 10`) | List your last _n_ uploaded receipts (default 10, max 25) with status — 🟢 Open / ✅ Closed / 🚫 Voided |
 | `@bot recentpaid [n]` | List your last _n_ settled payments (default 5, max 25) — restaurant, amount, and date |
 | `@bot open` | List all your open (unsettled) receipts |
@@ -271,6 +271,16 @@ The primary user is whoever posted the receipt. These manage the receipt itself.
 | `@bot help` | Show the channel command list |
 
 > **Combining leaderboard filters:** the restaurant and date filters compose — e.g. `@bot leaderboard TK month` or `@bot leaderboard Sakura from 2026-01-01`. Date-filtered leaderboards are computed from per-receipt settlement history, so any receipts settled before that history was tracked (older manual `addtotal` entries) only appear in the unfiltered all-time view.
+
+### DM commands
+
+DM the bot directly (no mention needed) with an `@mention` of another user to check your open balance with them — netted across every open receipt you two share, regardless of server or who posted.
+
+| Command | Description |
+|---------|-------------|
+| `@user` (in a DM to the bot) | Show your net open balance with that user. If they owe you, includes a **Pay with Venmo** button/link using your own Venmo handle (set it first via `venmo <handle>` in any receipt thread) so you can forward it to them |
+
+If you're the one who owes money, the bot just tells you the amount — no link, since the request needs to come from the other person's own handle.
 
 ## Prompting & Accuracy
 

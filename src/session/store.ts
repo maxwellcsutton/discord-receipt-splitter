@@ -1120,6 +1120,33 @@ export function getUnpaidSessionsForUser(
   return rows.map(rowToSession);
 }
 
+export interface UnpaidBalanceEntry {
+  session: ReceiptSession;
+  debtorUserId: string;
+}
+
+// Open balances between two users across all shared receipts, in either direction
+// (one of them posted and the other owes, or vice versa). Not guild-scoped, since
+// DMs have no guild context.
+export function getUnpaidSessionsBetweenUsers(
+  userA: string,
+  userB: string
+): UnpaidBalanceEntry[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT rs.*, up.user_id as debtor_user_id FROM receipt_sessions rs
+       JOIN user_payments up ON up.session_id = rs.id
+       WHERE rs.status != 'settled' AND up.paid = 0
+         AND (
+           (rs.primary_user_id = ? AND up.user_id = ?)
+           OR (rs.primary_user_id = ? AND up.user_id = ?)
+         )`
+    )
+    .all(userA, userB, userB, userA) as any[];
+  return rows.map((r) => ({ session: rowToSession(r), debtorUserId: r.debtor_user_id }));
+}
+
 // --- Helpers ---
 
 function rowToSession(row: any): ReceiptSession {

@@ -24,6 +24,9 @@ import {
   buildUserEmbed,
   buildUserVenmoButton,
   buildVenmoPayNote,
+  buildVenmoUrl,
+  buildVenmoButton,
+  chunkButtonRows,
   formatItemList,
   formatThreadHelp,
   formatChannelHelp,
@@ -119,6 +122,12 @@ export function registerMessageCreateEvent(client: Client): void {
     if (message.author.bot) return;
 
     try {
+      // Direct messages — balance lookup between the DMing user and a mentioned user
+      if (message.channel.type === ChannelType.DM) {
+        await handleDmBalance(message);
+        return;
+      }
+
       // Messages in receipt threads
       if (
         message.channel.type === ChannelType.PublicThread ||
@@ -839,6 +848,64 @@ async function handleRecentPaid(message: Message, cleaned: string): Promise<void
   await message.reply({ embeds: [embed] });
 }
 
+async function handleDmBalance(message: Message): Promise<void> {
+  const target = message.mentions.users.filter((u) => !u.bot && u.id !== message.author.id).first();
+  if (!target) {
+    await message.reply(
+      'DM me with an @mention of someone to see your open balance with them, e.g. `@theirname`.',
+    );
+    return;
+  }
+
+  const myId = message.author.id;
+  const theirId = target.id;
+  const entries = manager.getUnpaidSessionsBetweenUsers(myId, theirId);
+
+  if (entries.length === 0) {
+    await message.reply(`You have no open balance with ${target.username} — you're all settled up.`);
+    return;
+  }
+
+  let theyOweMe = 0;
+  let iOweThem = 0;
+  for (const { session, debtorUserId } of entries) {
+    const userTotals = manager.getUserTotals(session);
+    const ut = userTotals.find((u) => u.userId === debtorUserId);
+    if (!ut) continue;
+    if (debtorUserId === theirId) theyOweMe += ut.grandTotal;
+    else iOweThem += ut.grandTotal;
+  }
+
+  const net = theyOweMe - iOweThem;
+  if (Math.abs(net) < 0.005) {
+    await message.reply(`You and ${target.username} are settled up — your balances cancel out.`);
+    return;
+  }
+
+  if (net < 0) {
+    await message.reply(`You owe **${target.username}** a net of **$${Math.abs(net).toFixed(2)}**.`);
+    return;
+  }
+
+  const handle = manager.getUserVenmoHandle(myId);
+  if (!handle) {
+    await message.reply(
+      `**${target.username}** owes you a net of **$${net.toFixed(2)}**.\n` +
+        'Set your Venmo handle in any receipt thread with `venmo <handle>` to get a request link here.',
+    );
+    return;
+  }
+
+  const venmoUrl = buildVenmoUrl(handle, net, 'Receipt split');
+  const button = buildVenmoButton(handle, net, 'Receipt split', `Request $${net.toFixed(2)}`);
+  await message.reply({
+    content:
+      `**${target.username}** owes you a net of **$${net.toFixed(2)}**.\n` +
+      `Send them this Venmo link: ${venmoUrl}`,
+    components: chunkButtonRows([button]),
+  });
+}
+
 async function handleOpenReceipts(message: Message): Promise<void> {
   if (!message.guildId || !message.guild) {
     await message.reply('This command is only available in servers.');
@@ -977,7 +1044,30 @@ async function handleSum(message: Message, client: Client, markPaid: boolean): P
       .setTitle('💰 Your Unpaid Totals')
       .setColor(0xe74c3c)
       .setDescription(lines.join('\n') + '\n\nReply `@bot sum paid` to mark all as paid.');
-    await message.reply({ embeds: [embed] });
+
+    // Group by who each amount is owed to, so Venmo requests to different
+    // posters don't get collapsed into one link.
+    const byPoster = new Map<string, { total: number; restaurantNames: string[] }>();
+    for (const d of sessionData) {
+      const posterId = d.session.primaryUserId;
+      const g = byPoster.get(posterId) ?? { total: 0, restaurantNames: [] };
+      g.total += d.ut.grandTotal;
+      g.restaurantNames.push(d.session.restaurantName);
+      byPoster.set(posterId, g);
+    }
+
+    const displayName = await buildDisplayNameResolver(message.guild, [...byPoster.keys()]);
+    const buttons: ButtonBuilder[] = [];
+    for (const [posterId, g] of byPoster) {
+      const handle = manager.getUserVenmoHandle(posterId);
+      if (!handle) continue;
+      const note = g.restaurantNames.length === 1 ? g.restaurantNames[0] : `${g.restaurantNames.length} receipts`;
+      buttons.push(
+        buildVenmoButton(handle, g.total, note, `Pay ${displayName(posterId)} $${g.total.toFixed(2)}`),
+      );
+    }
+
+    await message.reply({ embeds: [embed], components: chunkButtonRows(buttons) });
   }
 }
 

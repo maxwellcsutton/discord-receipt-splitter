@@ -100,6 +100,25 @@ export function buildVenmoPayNote(
   return `💸 Pay ${displayName(session.primaryUserId)} $${ut.grandTotal.toFixed(2)} via Venmo: ${url}`;
 }
 
+export function buildVenmoButton(
+  handle: string,
+  amount: number,
+  note: string,
+  label: string,
+): ButtonBuilder {
+  const url = buildVenmoUrl(handle, amount, note);
+  return new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url);
+}
+
+export function chunkButtonRows(buttons: ButtonBuilder[]): ActionRowBuilder<ButtonBuilder>[] {
+  const capped = buttons.slice(0, 25);
+  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
+  for (let i = 0; i < capped.length; i += 5) {
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(capped.slice(i, i + 5)));
+  }
+  return rows;
+}
+
 export function buildSummaryVenmoComponents(
   session: ReceiptSession,
   userTotals: UserTotal[],
@@ -116,14 +135,7 @@ export function buildSummaryVenmoComponents(
     if (button) buttons.push(button);
   }
 
-  // Discord allows at most 5 action rows per message (5 buttons per row).
-  const capped = buttons.slice(0, 25);
-  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
-  for (let i = 0; i < capped.length; i += 5) {
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(capped.slice(i, i + 5));
-    rows.push(row);
-  }
-  return rows;
+  return chunkButtonRows(buttons);
 }
 
 export function buildUserEmbed(
