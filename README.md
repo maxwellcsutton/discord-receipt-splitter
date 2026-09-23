@@ -159,7 +159,10 @@ split 3 @alice @bob              # split item 3 evenly (you are NOT auto-include
 split 3 5 @alice @bob            # split multiple items
 split 3 @alice 30% @bob 70%      # uneven split (percentages must sum to 100%)
 split 3 @alice bob               # mix Discord users and proxy names
+split 3 all                      # split item 3 evenly among everyone on the receipt
 ```
+
+Split items appear once in the receipt summary (with full details: item, cost, and who it's split with); each person's embed just shows their combined `Split Items` amount.
 
 ### Setting Tip & Discount (primary user only)
 
@@ -212,7 +215,7 @@ Aliases are shown after the `/`. In a thread, the bot reads every reply; in a ch
 |---------|-------------|
 | `claim 1 3 5` / `c 1 3 5` | Claim items by number (ranges like `1-3` work; bare numbers also work) |
 | `unclaim 1 3` / `uc 1 3` | Release claimed items |
-| `split 3 5 @user1 @user2` / `s ...` | Split item(s) between mentioned users (even, or `@user 30%` for uneven; proxy names allowed) |
+| `split 3 5 @user1 @user2` / `s ...` | Split item(s) between mentioned users (even, or `@user 30%` for uneven; proxy names allowed). `split 3 all` splits evenly among everyone on the receipt |
 | `split all` / `s all` | Split every **unclaimed** item evenly among everyone on the receipt (claimed items are left untouched — never errors on them). Exclude items and/or users after `-`: `split all - 3 5 - @alice` |
 | `venmo <handle>` / `v <handle>` | Set the receipt poster's Venmo handle so each debtor's summary (including proxy users) shows a **Pay with Venmo** button that pays the poster. Omit handle to see current; `venmo remove` to clear |
 | `roulette join` / `rj` | Opt in to the roulette pool |

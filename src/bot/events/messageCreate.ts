@@ -1759,11 +1759,22 @@ async function handleSplit(message: Message, session: ReceiptSession): Promise<v
   itemIndices.sort((a, b) => a - b);
 
   if (itemIndices.length === 0) {
-    await message.reply('Usage: `split <item#> [<item#>...] @user1 [pct%] @user2 [pct%]`');
+    await message.reply('Usage: `split <item#> [<item#>...] @user1 [pct%] @user2 [pct%]` — or `split <item#> all` to split evenly among everyone on the receipt');
     return;
   }
 
+  // `split <item#>... all` — split the item(s) evenly among everyone on the receipt.
   const explicit: { userId: string; pct: number | null }[] = [];
+  if (tokens[i]?.toLowerCase() === 'all') {
+    const everyone = session.taggedUserIds.filter((id) => id !== message.client.user!.id);
+    if (everyone.length < 2) {
+      await message.reply('Need at least two users on the receipt to split among everyone.');
+      return;
+    }
+    explicit.push(...everyone.map((userId) => ({ userId, pct: null })));
+    i++;
+  }
+
   for (; i < tokens.length; i++) {
     const userId = resolveParticipant(tokens[i]);
     if (userId === null) continue;

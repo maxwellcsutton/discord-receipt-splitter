@@ -154,27 +154,20 @@ export function buildUserEmbed(
     .setColor(paid ? 0x2ecc71 : 0xe74c3c)
     .setTitle(`${name} — $${ut.grandTotal.toFixed(2)} ${statusIcon}`);
 
-  const itemLines = ut.items.map((item) => {
+  // Split items are summarized in one line here; full split details live in the
+  // summary header embed so per-user embeds stay compact on large receipts.
+  let splitItemsTotal = 0;
+  const itemLines = ut.items.flatMap((item) => {
     const itemSplits = splitMap.get(item.index);
-    let splitNote = "";
     if (itemSplits && itemSplits.length > 1) {
-      const allHavePct = itemSplits.every((s) => s.sharePct !== null);
-      const others = itemSplits
-        .filter((s) => s.userId !== ut.userId)
-        .map((s) =>
-          allHavePct
-            ? `${displayName(s.userId)} ${s.sharePct!.toFixed(0)}%`
-            : displayName(s.userId),
-        )
-        .join(", ");
-      const mine = itemSplits.find((s) => s.userId === ut.userId);
-      const suffix = allHavePct && mine?.sharePct != null
-        ? `your ${mine.sharePct.toFixed(0)}% — $${item.amount.toFixed(2)}`
-        : `$${item.amount.toFixed(2)} each`;
-      splitNote = ` (split with ${others} — ${suffix})`;
+      splitItemsTotal += item.amount;
+      return [];
     }
-    return `${INDENT}**${item.index}.** ${item.name} — $${item.amount.toFixed(2)}${splitNote}`;
+    return [`${INDENT}**${item.index}.** ${item.name} — $${item.amount.toFixed(2)}`];
   });
+  if (splitItemsTotal > 0) {
+    itemLines.push(`${INDENT}Split Items - $${splitItemsTotal.toFixed(2)}`);
+  }
 
   addChunkedFields(embed, "Items", itemLines);
 
@@ -243,6 +236,27 @@ export function buildSummaryEmbeds(
     addChunkedFields(headerEmbed, "UNCLAIMED", lines);
   } else {
     descriptionLines.push("All items have been claimed.");
+  }
+
+  // Full split details, shown once here instead of repeated in every per-user embed.
+  const splitMap = buildSplitMap(splits);
+  const splitItems = items.filter((i) => (splitMap.get(i.index)?.length ?? 0) > 1);
+  if (splitItems.length > 0) {
+    const lines = splitItems.map((i) => {
+      const entries = splitMap.get(i.index)!;
+      const adjusted = Math.round(i.unitPrice * discountFactor * 100) / 100;
+      const allHavePct = entries.every((s) => s.sharePct !== null);
+      const detail = allHavePct
+        ? entries
+            .map((s) => {
+              const share = Math.round(adjusted * (s.sharePct! / 100) * 100) / 100;
+              return `${displayName(s.userId)} ${s.sharePct!.toFixed(0)}% — $${share.toFixed(2)}`;
+            })
+            .join(", ")
+        : `${entries.map((s) => displayName(s.userId)).join(", ")} — $${(Math.round((adjusted / entries.length) * 100) / 100).toFixed(2)} each`;
+      return `${INDENT}**${i.index}.** ${i.name} — $${adjusted.toFixed(2)} (split: ${detail})`;
+    });
+    addChunkedFields(headerEmbed, "SPLITS", lines);
   }
 
   if (descriptionLines.length > 0) {
