@@ -849,20 +849,37 @@ async function handleRecentPaid(message: Message, cleaned: string): Promise<void
 }
 
 async function handleDmBalance(message: Message): Promise<void> {
-  const target = message.mentions.users.filter((u) => !u.bot && u.id !== message.author.id).first();
-  if (!target) {
+  const idMatch = message.content.trim().match(/^(\d{5,20})$/);
+  if (!idMatch) {
     await message.reply(
-      'DM me with an @mention of someone to see your open balance with them, e.g. `@theirname`.',
+      "DM me someone's user ID to see your open balance with them — right-click them → Copy User ID (enable Developer Mode in Settings → Advanced if you don't see it).",
     );
     return;
   }
 
   const myId = message.author.id;
-  const theirId = target.id;
+  const theirId = idMatch[1];
+  if (theirId === myId) {
+    await message.reply("That ID is you — DM me someone else's ID.");
+    return;
+  }
+
+  let theirName = theirId;
+  try {
+    const user = await message.client.users.fetch(theirId);
+    if (user.bot) {
+      await message.reply("That's a bot's ID — DM me a real user's ID.");
+      return;
+    }
+    theirName = user.username;
+  } catch {
+    // User not fetchable (no shared guild, etc.) — fall back to showing the raw ID.
+  }
+
   const entries = manager.getUnpaidSessionsBetweenUsers(myId, theirId);
 
   if (entries.length === 0) {
-    await message.reply(`You have no open balance with ${target.username} — you're all settled up.`);
+    await message.reply(`You have no open balance with ${theirName} — you're all settled up.`);
     return;
   }
 
@@ -878,19 +895,19 @@ async function handleDmBalance(message: Message): Promise<void> {
 
   const net = theyOweMe - iOweThem;
   if (Math.abs(net) < 0.005) {
-    await message.reply(`You and ${target.username} are settled up — your balances cancel out.`);
+    await message.reply(`You and ${theirName} are settled up — your balances cancel out.`);
     return;
   }
 
   if (net < 0) {
-    await message.reply(`You owe **${target.username}** a net of **$${Math.abs(net).toFixed(2)}**.`);
+    await message.reply(`You owe **${theirName}** a net of **$${Math.abs(net).toFixed(2)}**.`);
     return;
   }
 
   const handle = manager.getUserVenmoHandle(myId);
   if (!handle) {
     await message.reply(
-      `**${target.username}** owes you a net of **$${net.toFixed(2)}**.\n` +
+      `**${theirName}** owes you a net of **$${net.toFixed(2)}**.\n` +
         'Set your Venmo handle in any receipt thread with `venmo <handle>` to get a request link here.',
     );
     return;
@@ -900,7 +917,7 @@ async function handleDmBalance(message: Message): Promise<void> {
   const button = buildVenmoButton(handle, net, 'Receipt split', `Request $${net.toFixed(2)}`);
   await message.reply({
     content:
-      `**${target.username}** owes you a net of **$${net.toFixed(2)}**.\n` +
+      `**${theirName}** owes you a net of **$${net.toFixed(2)}**.\n` +
       `Send them this Venmo link: ${venmoUrl}`,
     components: chunkButtonRows([button]),
   });

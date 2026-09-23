@@ -277,11 +277,11 @@ The primary user is whoever posted the receipt. These manage the receipt itself.
 
 ### DM commands
 
-DM the bot directly (no mention needed) with an `@mention` of another user to check your open balance with them — netted across every open receipt you two share, regardless of server or who posted.
+DM the bot directly (no mention needed) with someone's **user ID** (right-click them → Copy User ID; enable Developer Mode in Settings → Advanced if you don't see it) to check your open balance with them — netted across every open receipt you two share, regardless of server or who posted.
 
 | Command | Description |
 |---------|-------------|
-| `@user` (in a DM to the bot) | Show your net open balance with that user. If they owe you, includes a **Pay with Venmo** button/link using your own Venmo handle (set it first via `venmo <handle>` in any receipt thread) so you can forward it to them |
+| `<user id>` (in a DM to the bot) | Show your net open balance with that user. If they owe you, includes a **Pay with Venmo** button/link using your own Venmo handle (set it first via `venmo <handle>` in any receipt thread) so you can forward it to them |
 
 If you're the one who owes money, the bot just tells you the amount — no link, since the request needs to come from the other person's own handle.
 
