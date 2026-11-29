@@ -5,7 +5,7 @@ A Discord bot that splits restaurant receipts among users. Post a receipt photo,
 ## Features
 
 - **AI-powered receipt reading** — Claude Vision extracts line items, per-unit prices, tax, tip, and totals from receipt photos
-- **Foreign languages & currencies** — reads receipts in any language/script and converts foreign currencies to USD automatically (exchange-rate service configurable)
+- **Foreign languages & currencies** — reads receipts in any language/script, **translates line items to English by default**, and converts foreign currencies to USD automatically (exchange-rate service configurable)
 - **Skew-aware parsing** — handles photos taken at an angle, with automatic self-correction when line items don't reconcile to the subtotal (see [Prompting & Accuracy](#prompting--accuracy))
 - **Configurable model** — choose `haiku`, `sonnet`, or `opus` per your accuracy/cost needs
 - **Item claiming** — claim items by number with ranges (`claim 1-3 5`)
@@ -293,6 +293,10 @@ The bot sends the receipt image to Claude with a structured prompt and validates
 - Each line item is extracted with a name, quantity, line total, and — when the receipt prints one — a per-unit price (e.g. the `18.99` in `5 @18.99`).
 - The bot self-checks two ways: line totals must sum to the **subtotal**, and any printed per-unit price must satisfy `quantity × unit = line total`. The per-unit check is what catches an angled photo whose price column has shifted by a row (a shift still sums to the same subtotal, so the subtotal alone can't catch it).
 - If a scan fails either check, the bot **automatically retries once** with a targeted hint, then keeps whichever attempt reconciles best.
+
+**Foreign receipts are translated to English.** Item names from a non-English receipt are translated as part of extraction — there is no separate translation pass or extra API call, so it costs nothing beyond the normal scan. The prompt (see the `TRANSLATION` section in [`src/receipt/parser.ts`](src/receipt/parser.ts)) asks for natural English names rather than literal word-by-word renderings, keeps dish names English speakers already use (`Pad Thai`, `Bulgogi`, `Pho`), keeps brand and proper names as printed (transliterating non-Latin scripts), and adds a short gloss when a dish has no clean equivalent (`Shashlik (Chicken Skewers)`). Only names are translated — quantities and prices are never touched. Amounts are separately converted to USD, and the summary notes the original currency.
+
+Translation is a default, not a hard rule: an explicit `rescan` hint overrides it, so `rescan keep the item names in Japanese` returns the original script. For a single awkward name, `remove <n>` and `add <name> <price>` is cheaper than a full re-scan (and doesn't reset claims).
 
 **Writing a good `rescan` hint.** When a scan is wrong, a specific hint helps far more than a vague one. Name the item and state the correction:
 

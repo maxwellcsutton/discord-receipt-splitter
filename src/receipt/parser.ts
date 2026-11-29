@@ -51,7 +51,12 @@ const COST_PER_OUTPUT_TOKEN = MODEL_CHOICE.outputPerMTok / 1_000_000;
 const RAW_ITEM_SCHEMA = {
   type: "object" as const,
   properties: {
-    name: { type: "string" as const },
+    // Always in English: names on a non-English receipt are translated (see the
+    // TRANSLATION section of the prompt) so the whole group can read them.
+    name: {
+      type: "string" as const,
+      description: "Item name in English (translated if the receipt is not in English)",
+    },
     quantity: { type: "integer" as const },
     line_total: { type: "number" as const },
     // The per-unit price PRINTED on the line (the "18.99" in "5 @18.99"), or
@@ -238,13 +243,22 @@ export async function parseReceiptImage(
           },
           {
             type: "text",
-            text: `${userHint ? `USER HINT (pay close attention): ${userHint}\n\n` : ""}Extract all line items from this receipt. The receipt may be in any language and any currency. Read item names in their original language/script (do not translate). For each line item output one entry with:
-- name: the item name exactly as printed, stripped of any parenthetical numbers (e.g. "Mild Spicy Lamb Kebab(5)" → "Mild Spicy Lamb Kebab")
+            text: `${userHint ? `USER HINT (pay close attention): ${userHint}\n\n` : ""}Extract all line items from this receipt. The receipt may be in any language and any currency. For each line item output one entry with:
+- name: the item name in ENGLISH, stripped of any parenthetical numbers (e.g. "Mild Spicy Lamb Kebab(5)" → "Mild Spicy Lamb Kebab"). If the receipt is not in English, translate the item name to English (see TRANSLATION below). If it is already English, keep it exactly as printed.
 - quantity: the number in the LEFTMOST column of that line. This is the only source of truth for quantity. Numbers inside the item name (like the "(5)" or "(1)") are NOT the quantity — ignore them.
 - line_total: the TOTAL price charged for this item in the receipt's original currency (see MODIFIERS below)
 - printed_unit_price: if the line shows a per-unit price like "5 @18.99" or "2 @ 4.59", record that per-unit number (18.99, 4.59). Otherwise null. This is the price PRINTED on the line, not something you compute.
 
 PER-UNIT PRICES ("N @ X.XX"): when a line shows a quantity and a per-unit price together — e.g. "Country Steak & Eggs (5 @18.99)" — it means 5 units at 18.99 each, so the line_total is 5 × 18.99 = 94.95. The printed per-unit price is AUTHORITATIVE: set quantity=5, printed_unit_price=18.99, line_total=94.95. NEVER infer a unit price by dividing a line_total by the quantity — if you find yourself computing "16.49 ÷ 5 = 3.30", you have grabbed the wrong line_total. The printed per-unit price sits right next to its item, so use it to anchor that row even if the price column looks shifted.
+
+TRANSLATION: item names are for a group of English speakers splitting the bill, so every name you output must be readable in English — never leave a name in a non-Latin script (Japanese, Chinese, Korean, Thai, Arabic, Cyrillic, Hebrew, …) and never leave a non-English Latin-script name untranslated.
+- Translate the dish/product to its natural English name, not a word-by-word literal rendering: "牛丼" → "Beef Bowl", "Pollo a la Brasa" → "Rotisserie Chicken", "Gemischter Salat" → "Mixed Salad".
+- Keep dish names that English speakers already use as-is: "Pad Thai", "Tonkotsu Ramen", "Bulgogi", "Croissant", "Pho", "Tacos al Pastor". Don't force a literal translation onto a name that is already familiar in English.
+- Keep brand, restaurant, and proper names as printed (transliterate non-Latin scripts), e.g. "コカコーラ" → "Coca-Cola", "Старбакс" → "Starbucks".
+- When a dish name has no clean English equivalent, transliterate it and add a short English gloss in parentheses, e.g. "Куриный шашлык" → "Shashlik (Chicken Skewers)".
+- Translate size/option words too ("大" → "Large", "グランデ" → "Grande"), and translate modifier/add-on names you fold into a parent name.
+- Translate names only. Never translate, localize, or otherwise alter numbers — quantities and prices stay exactly as printed.
+- Translation is the default, not a hard rule: if the USER HINT above explicitly asks for the original language/script, follow the hint and leave the names as printed instead.
 
 MODIFIERS / ADD-ONS: Many receipts show modifiers, add-ons, options, or customizations INDENTED beneath a parent item (e.g. "Arrachera $2.16", "Add Guacamole $1.08", "Chile Guero $0.00" under a "Burrito" line). These are NOT separate items — they are upcharges or options that belong to the parent item. For each parent item:
 - Sum the parent's base price with the prices of all its indented modifier lines to produce line_total
