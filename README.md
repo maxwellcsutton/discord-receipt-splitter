@@ -176,7 +176,9 @@ discount 15%      # percentage discount
 discount remove   # clear the discount
 ```
 
-If no tip is detected on the receipt, the bot prompts for one.
+If no tip is detected on the receipt, the bot applies a default 20% tip and says so in the thread.
+
+**Yen receipts are an exception.** Japanese prices are tax-inclusive (the tax line is a breakdown of the subtotal, not an addition to it) and tipping isn't customary, so when the detected currency is `JPY` the bot forces **tax and tip to 0** and skips the default-tip prompt — the receipt total is just the subtotal minus any discount. The primary user can still set a tip manually with `tip <amount>`.
 
 ### Payment
 
@@ -294,7 +296,7 @@ The bot sends the receipt image to Claude with a structured prompt and validates
 - The bot self-checks two ways: line totals must sum to the **subtotal**, and any printed per-unit price must satisfy `quantity × unit = line total`. The per-unit check is what catches an angled photo whose price column has shifted by a row (a shift still sums to the same subtotal, so the subtotal alone can't catch it).
 - If a scan fails either check, the bot **automatically retries once** with a targeted hint, then keeps whichever attempt reconciles best.
 
-**Foreign receipts are translated to English.** Item names from a non-English receipt are translated as part of extraction — there is no separate translation pass or extra API call, so it costs nothing beyond the normal scan. The prompt (see the `TRANSLATION` section in [`src/receipt/parser.ts`](src/receipt/parser.ts)) asks for natural English names rather than literal word-by-word renderings, keeps dish names English speakers already use (`Pad Thai`, `Bulgogi`, `Pho`), keeps brand and proper names as printed (transliterating non-Latin scripts), and adds a short gloss when a dish has no clean equivalent (`Shashlik (Chicken Skewers)`). Only names are translated — quantities and prices are never touched. Amounts are separately converted to USD, and the summary notes the original currency.
+**Foreign receipts are translated to English.** Item names from a non-English receipt are translated as part of extraction — there is no separate translation pass or extra API call, so it costs nothing beyond the normal scan. The prompt (see the `TRANSLATION` section in [`src/receipt/parser.ts`](src/receipt/parser.ts)) asks for natural English names rather than literal word-by-word renderings, keeps dish names English speakers already use (`Pad Thai`, `Bulgogi`, `Pho`), keeps brand and proper names as printed (transliterating non-Latin scripts), and adds a short gloss when a dish has no clean equivalent (`Shashlik (Chicken Skewers)`). Only names are translated — quantities and prices are never touched. Amounts are separately converted to USD, and the summary notes the original currency. Yen receipts additionally get tax and tip zeroed (see [Setting Tip & Discount](#setting-tip--discount-primary-user-only)).
 
 Translation is a default, not a hard rule: an explicit `rescan` hint overrides it, so `rescan keep the item names in Japanese` returns the original script. For a single awkward name, `remove <n>` and `add <name> <price>` is cheaper than a full re-scan (and doesn't reset claims).
 
@@ -425,4 +427,6 @@ userTotal    = userItemsTotal + userTax + userTip   (rounded to nearest cent)
 For split items, each user's portion is `itemPrice / numberOfUsers` (or the percentage given). Any discount is applied at the item level before shares are computed, so it flows through to every user.
 
 Rounding may cause the sum of all user totals to differ from the receipt total by 1–2 cents.
+
+For a `JPY` receipt, `taxAmount` and `tipAmount` are 0 (see [Setting Tip & Discount](#setting-tip--discount-primary-user-only)), so each user pays exactly their items.
 ```

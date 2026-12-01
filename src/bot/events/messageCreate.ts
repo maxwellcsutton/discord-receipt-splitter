@@ -1155,8 +1155,12 @@ async function handleNewReceipt(message: Message, client: Client): Promise<void>
   });
 
   const tipFromReceipt = parsed.tip;
-  const defaultTipApplied = tipFromReceipt === null || tipFromReceipt === 0;
-  const effectiveTip = defaultTipApplied ? Math.round(parsed.subtotal * 0.2 * 100) / 100 : tipFromReceipt;
+  // Yen receipts are tax-inclusive and tip-free, so don't apply the default tip.
+  const defaultTipApplied =
+    parsed.currencyCode !== 'JPY' && (tipFromReceipt === null || tipFromReceipt === 0);
+  const effectiveTip = defaultTipApplied
+    ? Math.round(parsed.subtotal * 0.2 * 100) / 100
+    : (tipFromReceipt ?? 0);
 
   const session: ReceiptSession = {
     id: randomUUID(),

@@ -307,6 +307,19 @@ ${JSON.stringify(RECEIPT_SCHEMA)}`,
   // discount is applied at calc/display time so discount changes flow through
   // to every item — parsed or custom-added.
   const currencyCode = (raw.currency_code || "USD").trim().toUpperCase();
+
+  // Japanese receipts print tax-inclusive prices (the tax line is a breakdown
+  // of the subtotal, not an addition to it) and tipping isn't a thing, so any
+  // tax/tip the model reports would double-charge. Zero both and keep the
+  // total equal to the discounted subtotal.
+  const taxInclusive = currencyCode === "JPY";
+  const tax = taxInclusive ? 0 : raw.tax;
+  const tip = taxInclusive ? 0 : raw.tip;
+  const discount = raw.discount ?? 0;
+  const total = taxInclusive
+    ? Math.round((raw.subtotal - discount) * 100) / 100
+    : raw.total;
+
   const parsed: ParsedReceipt = {
     items: raw.items.map((item) => {
       const unitPrice = Math.round((item.line_total / item.quantity) * 100) / 100;
@@ -319,18 +332,18 @@ ${JSON.stringify(RECEIPT_SCHEMA)}`,
       };
     }),
     subtotal: raw.subtotal,
-    discount: raw.discount ?? 0,
-    tax: raw.tax,
-    tip: raw.tip,
-    total: raw.total,
+    discount,
+    tax,
+    tip,
+    total,
     currencyCode,
     rateToUsd: 1,
     rateDate: null,
     originalSubtotal: raw.subtotal,
-    originalDiscount: raw.discount ?? 0,
-    originalTax: raw.tax,
-    originalTip: raw.tip,
-    originalTotal: raw.total,
+    originalDiscount: discount,
+    originalTax: tax,
+    originalTip: tip,
+    originalTotal: total,
   };
 
   const estimatedCostUsd =
