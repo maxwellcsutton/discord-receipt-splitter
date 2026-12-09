@@ -146,7 +146,8 @@ Reply in the receipt thread with item numbers (the `claim`/`c` keyword is option
 
 ```
 claim 1 3 5       # claim specific items
-c 1-3             # claim a range
+c 1-3             # claim a range (inclusive)
+c 1 through 3     # same range — `to` and `thru` also work
 c 1-3 7           # mix ranges and specific numbers
 ```
 
@@ -215,7 +216,7 @@ Aliases are shown after the `/`. In a thread, the bot reads every reply; in a ch
 
 | Command | Description |
 |---------|-------------|
-| `claim 1 3 5` / `c 1 3 5` | Claim items by number (ranges like `1-3` work; bare numbers also work) |
+| `claim 1 3 5` / `c 1 3 5` | Claim items by number (ranges like `1-3`, `1 to 3`, or `1 through 3` work; bare numbers also work). Ranges also work for `unclaim` and `remove` |
 | `unclaim 1 3` / `uc 1 3` | Release claimed items |
 | `split 3 5 @user1 @user2` / `s ...` | Split item(s) between mentioned users (even, or `@user 30%` for uneven; proxy names allowed). `split 3 all` splits evenly among everyone on the receipt |
 | `split all` / `s all` | Split every **unclaimed** item evenly among everyone on the receipt (claimed items are left untouched — never errors on them). Exclude items and/or users after `-`: `split all - 3 5 - @alice` |

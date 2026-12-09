@@ -286,7 +286,7 @@ export function formatItemList(taggedUserIds: string[]): string {
   const header = taggedUserIds.map((id) => `<@${id}>`).join(" ");
   const commands = [
     "**Commands:**",
-    "`claim 1 3 5` / `c 1 3 5` — claim items by number",
+    "`claim 1 3 5` / `c 1 3 5` — claim items by number (ranges work too: `c 1-4` or `c 1 through 4`)",
     "`unclaim 1 3` / `uc 1 3` — release claimed items",
     "`split 3 @user1 @user2` / `s 3 @user1 @user2` — split item(s) between the mentioned users (add `30%` after a mention for uneven splits; you are not auto-included; bare proxy names work too, e.g. `split 3 @user1 alice`)",
     "`roulette join` / `rj` — opt in to a weighted roulette for your claimed items",
@@ -300,7 +300,7 @@ export function formatItemList(taggedUserIds: string[]): string {
 
 export function formatThreadHelp(): EmbedBuilder {
   const lines = [
-    "`claim 1 3 5` / `c 1 3 5` — claim items by number",
+    "`claim 1 3 5` / `c 1 3 5` — claim items by number (ranges work too: `c 1-4` or `c 1 through 4`)",
     "`unclaim 1 3` / `uc 1 3` — release claimed items",
     "`split 3 5 @user1 @user2` / `s 3 5 @user1 @user2` — split one or more items evenly between the mentioned users (you are NOT auto-included — @ yourself if you want a share)",
     "`split 3 @user1 30% @user2 70%` — split with uneven percentages (must sum to 100%)",

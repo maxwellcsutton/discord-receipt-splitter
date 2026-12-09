@@ -1,14 +1,27 @@
+// Largest span a single range token may cover — guards against `claim 1-999999999`.
+const MAX_RANGE_SPAN = 200;
+
+// Parses item numbers separated by commas or whitespace. Inclusive ranges are
+// accepted as `1-5`, `1 - 5`, `1 to 5`, `1 thru 5`, or `1 through 5`.
 export function parseItemNumbers(text: string): number[] {
-  // Only accept individual numbers separated by commas or whitespace — no ranges
-  const tokens = text.split(/[\s,]+/);
-  const numbers: number[] = [];
+  const normalized = text
+    .toLowerCase()
+    .replace(/(\d+)\s*(?:-|–|—|\bto\b|\bthru\b|\bthrough\b)\s*(\d+)/g, '$1-$2');
+  const tokens = normalized.split(/[\s,]+/);
+  const numbers = new Set<number>();
   for (const token of tokens) {
-    if (/^\d+$/.test(token)) {
-      const n = parseInt(token, 10);
-      if (!numbers.includes(n)) numbers.push(n);
+    const range = /^(\d+)-(\d+)$/.exec(token);
+    if (range) {
+      const a = parseInt(range[1], 10);
+      const b = parseInt(range[2], 10);
+      const [start, end] = a <= b ? [a, b] : [b, a];
+      if (end - start > MAX_RANGE_SPAN) continue;
+      for (let i = start; i <= end; i++) numbers.add(i);
+    } else if (/^\d+$/.test(token)) {
+      numbers.add(parseInt(token, 10));
     }
   }
-  return numbers.sort((a, b) => a - b);
+  return [...numbers].sort((a, b) => a - b);
 }
 
 import { displayRestaurantName } from './restaurantName.js';
