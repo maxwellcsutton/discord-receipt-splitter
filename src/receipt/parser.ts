@@ -273,6 +273,8 @@ Output one JSON object per PARENT receipt line — do not expand or split quanti
 
 Also extract subtotal, discount (0 if none), tax, tip (null if not on receipt), total, and currency_code. All monetary values must be in the receipt's original currency. The currency_code is the ISO 4217 code (e.g. "USD", "EUR", "JPY", "GBP", "MXN", "CAD"). If no currency symbol/code is visible, infer it from the country/language context when possible; otherwise default to "USD". Discount is any coupon, promo, or discount line that reduces the subtotal.
 
+TAX: "tax" is only tax that is ADDED ON TOP of the subtotal to reach the total (e.g. "小計 ¥1,000 / 消費税 ¥100 / 合計 ¥1,100" → tax 100). If tax is shown only as a breakdown of prices that already include it — e.g. "内税", "(内消費税等 ¥100)", "税込", "tax included", "incl. VAT" — return tax 0. If no tax line is printed at all, return tax 0. Never estimate or calculate a tax that isn't printed.
+
 PRICE ALIGNMENT (receipts are often photographed at an angle): item names run down the left, prices down the right. When the photo is skewed, a price can sit slightly higher or lower than the item it belongs to, so the two columns drift out of step. Read each row by following the item across to the price on its line — do NOT blindly pair the Nth item with the Nth price. If a price looks implausible for an item (a side or drink priced like an entrée, or vice versa), the alignment is probably off by a row.
 
 SELF-CHECK AGAINST THE SUBTOTAL: after assigning every line_total, add them all up (including any rolled-up modifier prices). The sum must equal the printed subtotal. If it does not, the item↔price mapping is shifted — a skewed photo typically offsets the prices by a consistent number of rows. Re-trace the rows and re-assign prices.
@@ -308,17 +310,26 @@ ${JSON.stringify(RECEIPT_SCHEMA)}`,
   // to every item — parsed or custom-added.
   const currencyCode = (raw.currency_code || "USD").trim().toUpperCase();
 
-  // Japanese receipts print tax-inclusive prices (the tax line is a breakdown
-  // of the subtotal, not an addition to it) and tipping isn't a thing, so any
-  // tax/tip the model reports would double-charge. Zero both and keep the
-  // total equal to the discounted subtotal.
-  const taxInclusive = currencyCode === "JPY";
-  const tax = taxInclusive ? 0 : raw.tax;
-  const tip = taxInclusive ? 0 : raw.tip;
+  // Yen receipts: tipping isn't customary, so tip is always 0. Tax is kept
+  // only when the receipt actually adds it on top (外税: subtotal − discount +
+  // tax = total). Most Japanese receipts are tax-inclusive (内税), where the
+  // tax line is just a breakdown of the subtotal — counting it would
+  // double-charge — and a receipt with no tax line gets no tax.
+  const isYen = currencyCode === "JPY";
   const discount = raw.discount ?? 0;
-  const total = taxInclusive
-    ? Math.round((raw.subtotal - discount) * 100) / 100
-    : raw.total;
+  let tax = raw.tax;
+  let tip = raw.tip;
+  let total = raw.total;
+  if (isYen) {
+    const base = raw.subtotal - discount;
+    const taxIsAdditive =
+      raw.tax > 0 &&
+      (Math.abs(base + raw.tax - raw.total) <= 1 ||
+        Math.abs(base + raw.tax + (raw.tip ?? 0) - raw.total) <= 1);
+    tax = taxIsAdditive ? raw.tax : 0;
+    tip = 0;
+    total = Math.round((base + tax) * 100) / 100;
+  }
 
   const parsed: ParsedReceipt = {
     items: raw.items.map((item) => {

@@ -1155,7 +1155,7 @@ async function handleNewReceipt(message: Message, client: Client): Promise<void>
   });
 
   const tipFromReceipt = parsed.tip;
-  // Yen receipts are tax-inclusive and tip-free, so don't apply the default tip.
+  // Tipping isn't customary in Japan, so yen receipts don't get the default tip.
   const defaultTipApplied =
     parsed.currencyCode !== 'JPY' && (tipFromReceipt === null || tipFromReceipt === 0);
   const effectiveTip = defaultTipApplied

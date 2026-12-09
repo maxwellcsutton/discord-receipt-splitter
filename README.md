@@ -179,7 +179,7 @@ discount remove   # clear the discount
 
 If no tip is detected on the receipt, the bot applies a default 20% tip and says so in the thread.
 
-**Yen receipts are an exception.** Japanese prices are tax-inclusive (the tax line is a breakdown of the subtotal, not an addition to it) and tipping isn't customary, so when the detected currency is `JPY` the bot forces **tax and tip to 0** and skips the default-tip prompt — the receipt total is just the subtotal minus any discount. The primary user can still set a tip manually with `tip <amount>`.
+**Yen receipts are an exception.** Tipping isn't customary in Japan, so when the detected currency is `JPY` the bot sets **tip to 0** and skips the default tip (the primary user can still set one manually with `tip <amount>`). Tax is never added unless the receipt actually adds it: most Japanese receipts are tax-inclusive (内税), where the tax line is just a breakdown of prices already paid, so tax is 0. If the receipt adds tax on top of the subtotal (外税, e.g. `小計 ¥1,000 / 消費税 ¥100 / 合計 ¥1,100`), that tax is kept and split proportionally as usual. The bot only keeps a yen tax line when `subtotal − discount + tax` matches the printed total; otherwise it treats the tax as included.
 
 ### Payment
 
@@ -297,7 +297,7 @@ The bot sends the receipt image to Claude with a structured prompt and validates
 - The bot self-checks two ways: line totals must sum to the **subtotal**, and any printed per-unit price must satisfy `quantity × unit = line total`. The per-unit check is what catches an angled photo whose price column has shifted by a row (a shift still sums to the same subtotal, so the subtotal alone can't catch it).
 - If a scan fails either check, the bot **automatically retries once** with a targeted hint, then keeps whichever attempt reconciles best.
 
-**Foreign receipts are translated to English.** Item names from a non-English receipt are translated as part of extraction — there is no separate translation pass or extra API call, so it costs nothing beyond the normal scan. The prompt (see the `TRANSLATION` section in [`src/receipt/parser.ts`](src/receipt/parser.ts)) asks for natural English names rather than literal word-by-word renderings, keeps dish names English speakers already use (`Pad Thai`, `Bulgogi`, `Pho`), keeps brand and proper names as printed (transliterating non-Latin scripts), and adds a short gloss when a dish has no clean equivalent (`Shashlik (Chicken Skewers)`). Only names are translated — quantities and prices are never touched. Amounts are separately converted to USD, and the summary notes the original currency. Yen receipts additionally get tax and tip zeroed (see [Setting Tip & Discount](#setting-tip--discount-primary-user-only)).
+**Foreign receipts are translated to English.** Item names from a non-English receipt are translated as part of extraction — there is no separate translation pass or extra API call, so it costs nothing beyond the normal scan. The prompt (see the `TRANSLATION` section in [`src/receipt/parser.ts`](src/receipt/parser.ts)) asks for natural English names rather than literal word-by-word renderings, keeps dish names English speakers already use (`Pad Thai`, `Bulgogi`, `Pho`), keeps brand and proper names as printed (transliterating non-Latin scripts), and adds a short gloss when a dish has no clean equivalent (`Shashlik (Chicken Skewers)`). Only names are translated — quantities and prices are never touched. Amounts are separately converted to USD, and the summary notes the original currency. Yen receipts additionally get tip zeroed and only keep tax that's added on top of the subtotal (see [Setting Tip & Discount](#setting-tip--discount-primary-user-only)).
 
 Translation is a default, not a hard rule: an explicit `rescan` hint overrides it, so `rescan keep the item names in Japanese` returns the original script. For a single awkward name, `remove <n>` and `add <name> <price>` is cheaper than a full re-scan (and doesn't reset claims).
 
@@ -429,5 +429,5 @@ For split items, each user's portion is `itemPrice / numberOfUsers` (or the perc
 
 Rounding may cause the sum of all user totals to differ from the receipt total by 1–2 cents.
 
-For a `JPY` receipt, `taxAmount` and `tipAmount` are 0 (see [Setting Tip & Discount](#setting-tip--discount-primary-user-only)), so each user pays exactly their items.
+For a `JPY` receipt, `tipAmount` is 0 and `taxAmount` is 0 unless the receipt adds tax on top of the subtotal (see [Setting Tip & Discount](#setting-tip--discount-primary-user-only)), so on a tax-inclusive receipt each user pays exactly their items.
 ```
